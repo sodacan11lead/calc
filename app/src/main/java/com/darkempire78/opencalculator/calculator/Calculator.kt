@@ -76,6 +76,12 @@ class Calculator(
         val firstPart = sqrtTwoPi * t.pow(z + 0.5) * exp(-t)
         val result = firstPart * a
 
+        // Non-integer factorials can overflow the Double range used by the approximation.
+        if (!result.isFinite()) {
+            is_infinity = true
+            return BigDecimal.ZERO
+        }
+
         return BigDecimal(result, MathContext.DECIMAL64)
     }
 
@@ -87,6 +93,10 @@ class Calculator(
         // if the number is null
         if (value == BigDecimal.ZERO) {
             syntax_error = false
+            if (parseFactor < BigDecimal.ZERO) {
+                // 0 raised to a negative power is a division by zero.
+                division_by_0 = true
+            }
             value = BigDecimal.ZERO
         } else {
             if (parseFactor >= BigDecimal(10000)) {
@@ -99,13 +109,19 @@ class Calculator(
                 } // the factor is NOT a float
                 else if (parseFactor > BigDecimal.ZERO) {
 
+                    val decimalPower = if (decimalPart == BigDecimal.ZERO) {
+                        1.0
+                    } else {
+                        x.toDouble().pow(decimalPart.toDouble())
+                    }
+                    if (!decimalPower.isFinite()) {
+                        is_infinity = true
+                        return BigDecimal.ZERO
+                    }
+
                     // To support bigdecimal exponent (e.g: 3.5)
-                    value = value.pow(intPart, MathContext.UNLIMITED)
-                        .multiply(
-                            BigDecimal.valueOf(
-                                value.toDouble().pow(decimalPart.toDouble())
-                            )
-                        )
+                    value = x.pow(intPart, MathContext.UNLIMITED)
+                        .multiply(BigDecimal.valueOf(decimalPower))
 
                     // To fix sqrt(2)^2 = 2
                     val decimal = value.toInt()
@@ -114,19 +130,36 @@ class Calculator(
                         value = decimal.toBigDecimal()
                     }
                 } else {
+                    val decimalPower = if (decimalPart == BigDecimal.ZERO) {
+                        1.0
+                    } else {
+                        x.toDouble().pow(-decimalPart.toDouble())
+                    }
+                    if (!decimalPower.isFinite()) {
+                        is_infinity = true
+                        return BigDecimal.ZERO
+                    }
+
                     // To support negative factor
-                    value = value.pow(-intPart, MathContext.DECIMAL64)
-                        .multiply(
-                            BigDecimal.valueOf(
-                                value.toDouble().pow(-decimalPart.toDouble())
-                            )
-                        )
+                    value = x.pow(-intPart, MathContext.DECIMAL64)
+                        .multiply(BigDecimal.valueOf(decimalPower))
+
+                    if (value == BigDecimal.ZERO) {
+                        // The reciprocal overflows the representable value range.
+                        is_infinity = true
+                        return BigDecimal.ZERO
+                    }
 
                     value = try {
                         BigDecimal.ONE.divide(value)
                     } catch (e: ArithmeticException) {
                         // if the result is a non-terminating decimal expansion
-                        BigDecimal.ONE.divide(value, numberPrecisionDecimal, RoundingMode.HALF_DOWN)
+                        try {
+                            BigDecimal.ONE.divide(value, numberPrecisionDecimal, RoundingMode.HALF_DOWN)
+                        } catch (e2: ArithmeticException) {
+                            is_infinity = true
+                            BigDecimal.ZERO
+                        }
                     }
                 }
             }
@@ -168,7 +201,10 @@ class Calculator(
             fun parse(): BigDecimal {
                 nextChar()
                 val x = parseExpression()
-                if (pos < equation.length) println("Unexpected: \"" + ch.toChar() + "\" in expression: " + equation)
+                if (pos < equation.length && equation.substring(pos).isNotBlank()) {
+                    println("Unexpected: \"" + ch.toChar() + "\" in expression: " + equation)
+                    syntax_error = true
+                }
                 return x
             }
 
@@ -237,7 +273,8 @@ class Calculator(
                             x = BigDecimal.ZERO
                             syntax_error = true
                         } else {
-                            x = BigDecimal(string)
+                            // BigDecimal does not accept numbers with a trailing dot.
+                            x = BigDecimal(string.removeSuffix("."))
                         }
                     }
                 } else if (eat('e'.code)) {
@@ -249,7 +286,11 @@ class Calculator(
                     val func: String = equation.substring(startPos, pos)
                     if (eat('('.code)) {
                         x = parseExpression()
-                        if (!eat(')'.code)) x = parseFactor()
+                        if (!eat(')'.code)) {
+                            println("Missing ')'")
+                            x = BigDecimal.ZERO
+                            syntax_error = true
+                        }
                     } else {
                         x = parseFactor()
                     }
@@ -281,7 +322,13 @@ class Calculator(
                             } else if (x <= BigDecimal.ZERO) {
                                 domain_error = true
                             } else {
-                                x = BigDecimal(ln(x.toDouble()))
+                                val result = ln(x.toDouble())
+                                if (!result.isFinite()) {
+                                    is_infinity = true
+                                    x = BigDecimal.ZERO
+                                } else {
+                                    x = BigDecimal(result)
+                                }
                             }
                         }
                         "logtwo" -> {
@@ -291,7 +338,13 @@ class Calculator(
                             } else if (x <= BigDecimal.ZERO) {
                                 domain_error = true
                             } else {
-                                x = BigDecimal(log2(x.toDouble()))
+                                val result = log2(x.toDouble())
+                                if (!result.isFinite()) {
+                                    is_infinity = true
+                                    x = BigDecimal.ZERO
+                                } else {
+                                    x = BigDecimal(result)
+                                }
                             }
                         }
                         "logten" -> {
@@ -301,55 +354,85 @@ class Calculator(
                             } else if (x <= BigDecimal.ZERO) {
                                 domain_error = true
                             } else {
-                                x = BigDecimal(log10(x.toDouble()))
+                                val result = log10(x.toDouble())
+                                if (!result.isFinite()) {
+                                    is_infinity = true
+                                    x = BigDecimal.ZERO
+                                } else {
+                                    x = BigDecimal(result)
+                                }
                             }
                         }
                         "xp" -> {
                             x = exponentiation(BigDecimal(Math.E), x)
                         }
                         "sin" -> {
-                            if (x > Double.MAX_VALUE.toBigDecimal()) {
+                            if (x.abs() > Double.MAX_VALUE.toBigDecimal()) {
                                 is_infinity = true
                                 x = BigDecimal.ZERO
-                            } else if (isDegreeModeActivated) {
-                                x = sin(Math.toRadians(x.toDouble())).toBigDecimal()
-                                // https://stackoverflow.com/questions/29516222/how-to-get-exact-value-of-trigonometric-functions-in-java
                             } else {
-                                x = sin(x.toDouble()).toBigDecimal()
+                                val angle = x.toDouble()
+                                val result = if (isDegreeModeActivated) {
+                                    sin(Math.toRadians(angle))
+                                } else {
+                                    sin(angle)
+                                }
+                                // https://stackoverflow.com/questions/29516222/how-to-get-exact-value-of-trigonometric-functions-in-java
+                                if (!angle.isFinite() || !result.isFinite()) {
+                                    is_infinity = true
+                                    x = BigDecimal.ZERO
+                                } else {
+                                    x = result.toBigDecimal()
+                                }
                             }
-                            if (x > BigDecimal.ZERO && x < BigDecimal(1.0E-14)) {
+                            if (x.abs() > BigDecimal.ZERO && x.abs() < BigDecimal(1.0E-14)) {
                                 x = round(x.toDouble()).toBigDecimal()
                             }
                         }
                         "cos" -> {
-                            if (x > Double.MAX_VALUE.toBigDecimal()) {
+                            if (x.abs() > Double.MAX_VALUE.toBigDecimal()) {
                                 is_infinity = true
                                 x = BigDecimal.ZERO
-                            } else if (isDegreeModeActivated) {
-                                x = cos(Math.toRadians(x.toDouble())).toBigDecimal()
                             } else {
-                                x = cos(x.toDouble()).toBigDecimal()
+                                val angle = x.toDouble()
+                                val result = if (isDegreeModeActivated) {
+                                    cos(Math.toRadians(angle))
+                                } else {
+                                    cos(angle)
+                                }
+                                if (!angle.isFinite() || !result.isFinite()) {
+                                    is_infinity = true
+                                    x = BigDecimal.ZERO
+                                } else {
+                                    x = result.toBigDecimal()
+                                }
                             }
-                            if (x > BigDecimal.ZERO && x < BigDecimal(1.0E-14)) {
+                            if (x.abs() > BigDecimal.ZERO && x.abs() < BigDecimal(1.0E-14)) {
                                 x = round(x.toDouble()).toBigDecimal()
                             }
                         }
                         "tan" -> {
-                            if (x > Double.MAX_VALUE.toBigDecimal()) {
+                            if (x.abs() > Double.MAX_VALUE.toBigDecimal()) {
                                 is_infinity = true
                                 x = BigDecimal.ZERO
-                            } else if (Math.toDegrees(x.toDouble()) == 90.0) {
-                                // Tangent is defined for R\{(2k+1)π/2, with k ∈ Z}
-                                domain_error = true
-                                x = BigDecimal.ZERO
                             } else {
-                                x = if (isDegreeModeActivated) {
-                                    tan(Math.toRadians(x.toDouble())).toBigDecimal()
+                                val angle = x.toDouble()
+                                val radians = if (isDegreeModeActivated) Math.toRadians(angle) else angle
+                                // Tangent is defined for R\{(2k+1)π/2, with k ∈ Z}
+                                if (!angle.isFinite() || abs(cos(radians)) < 1.0E-12) {
+                                    domain_error = true
+                                    x = BigDecimal.ZERO
                                 } else {
-                                    tan(x.toDouble()).toBigDecimal()
-                                }
-                                if (x > BigDecimal.ZERO && x < BigDecimal(1.0E-14)) {
-                                    x = round(x.toDouble()).toBigDecimal()
+                                    val result = tan(radians)
+                                    if (!result.isFinite()) {
+                                        domain_error = true
+                                        x = BigDecimal.ZERO
+                                    } else {
+                                        x = result.toBigDecimal()
+                                        if (x.abs() > BigDecimal.ZERO && x.abs() < BigDecimal(1.0E-14)) {
+                                            x = round(x.toDouble()).toBigDecimal()
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -363,7 +446,7 @@ class Calculator(
                                 } else {
                                     asin(x.toDouble()).toBigDecimal()
                                 }
-                                if (x > BigDecimal.ZERO && x < BigDecimal(1.0E-14)) {
+                                if (x.abs() > BigDecimal.ZERO && x.abs() < BigDecimal(1.0E-14)) {
                                     x = round(x.toDouble()).toBigDecimal()
                                 }
                             }
@@ -378,22 +461,31 @@ class Calculator(
                                 } else {
                                     acos(x.toDouble()).toBigDecimal()
                                 }
-                                if (x > BigDecimal.ZERO && x < BigDecimal(1.0E-14)) {
+                                if (x.abs() > BigDecimal.ZERO && x.abs() < BigDecimal(1.0E-14)) {
                                     x = round(x.toDouble()).toBigDecimal()
                                 }
                             }
 
                         }
                         "arcta" -> {
-                            if (x > Double.MAX_VALUE.toBigDecimal()) {
+                            if (x.abs() > Double.MAX_VALUE.toBigDecimal()) {
                                 is_infinity = true
                                 x = BigDecimal.ZERO
-                            } else if  (isDegreeModeActivated) {
-                                x = (atan(x.toDouble()) * 180 / Math.PI).toBigDecimal()
                             } else {
-                                x =atan(x.toDouble()).toBigDecimal()
+                                val angle = x.toDouble()
+                                val result = if (isDegreeModeActivated) {
+                                    atan(angle) * 180 / Math.PI
+                                } else {
+                                    atan(angle)
+                                }
+                                if (!angle.isFinite() || !result.isFinite()) {
+                                    is_infinity = true
+                                    x = BigDecimal.ZERO
+                                } else {
+                                    x = result.toBigDecimal()
+                                }
                             }
-                            if (x > BigDecimal.ZERO && x < BigDecimal(1.0E-14)) {
+                            if (x.abs() > BigDecimal.ZERO && x.abs() < BigDecimal(1.0E-14)) {
                                 x = round(x.toDouble()).toBigDecimal()
                             }
                         }

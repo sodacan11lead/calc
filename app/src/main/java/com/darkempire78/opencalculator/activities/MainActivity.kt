@@ -2,7 +2,6 @@ package com.darkempire78.opencalculator.activities
 
 import android.animation.LayoutTransition
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -75,10 +74,27 @@ class MainActivity : AppCompatActivity() {
     private var isDegreeModeActivated = true // Set degree by default
     private var errorStatusOld = false
 
+    @Volatile
     private var isStillTheSameCalculation_autoSaveCalculationWithoutEqualOption = false
+    @Volatile
     private var lastHistoryElementId = ""
 
-    private var calculationResult = BigDecimal.ZERO
+    @Volatile
+    private var calculationRequestId = 0
+    private val calculationLock = Any()
+    private val historyLock = Any()
+
+    private data class CalculationOutcome(
+        val result: BigDecimal,
+        val divisionByZero: Boolean,
+        val domainError: Boolean,
+        val syntaxError: Boolean,
+        val isInfinity: Boolean,
+        val requireRealNumber: Boolean
+    ) {
+        val hasError: Boolean
+            get() = divisionByZero || domainError || syntaxError || isInfinity || requireRealNumber
+    }
 
     private lateinit var itemTouchHelper: ItemTouchHelper
 
@@ -93,7 +109,6 @@ class MainActivity : AppCompatActivity() {
         window.addFlags(
             WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
                     WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD or
-                    WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
                     WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
         )
 
@@ -162,7 +177,7 @@ class MainActivity : AppCompatActivity() {
 
 
         // Disable history if setting enabled
-        val historySize = MyPreferences(this).historySize!!.toInt()
+        val historySize = MyPreferences(this).historySize?.toIntOrNull() ?: 50
         if (historySize == 0) {
             binding.historyRecylcleView.visibility = View.GONE
             binding.slidingLayoutButton.visibility = View.GONE
@@ -251,7 +266,7 @@ class MainActivity : AppCompatActivity() {
                             getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
                         clipboardManager.setPrimaryClip(
                             ClipData.newPlainText(
-                                R.string.copied_result.toString(),
+                                getString(R.string.copied_result),
                                 binding.resultDisplay.text
                             )
                         )
@@ -355,6 +370,7 @@ class MainActivity : AppCompatActivity() {
 
             override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
                 val position = viewHolder.bindingAdapterPosition
+                if (position == RecyclerView.NO_POSITION || position !in 0 until historyAdapter.itemCount) return
                 historyAdapter.removeHistoryElement(position)
                 deleteElementFromHistory(position)
             }
@@ -366,9 +382,21 @@ class MainActivity : AppCompatActivity() {
 
     private fun deleteElementFromHistory(position: Int) {
         lifecycleScope.launch(Dispatchers.Default) {
-            val history = MyPreferences(this@MainActivity).getHistory()
-            history.removeAt(position)
-            MyPreferences(this@MainActivity).saveHistory(history)
+            synchronized(historyLock) {
+                val preferences = MyPreferences(this@MainActivity)
+                val history = preferences.getHistory()
+                if (position in history.indices) {
+                    val removedElement = history[position]
+                    if (!removedElement.time.isNullOrEmpty()) {
+                        val nextElement = history.getOrNull(position + 1)
+                        if (nextElement != null && nextElement.time.isNullOrEmpty()) {
+                            nextElement.time = removedElement.time
+                        }
+                    }
+                    history.removeAt(position)
+                    preferences.saveHistory(history)
+                }
+            }
         }
     }
 
@@ -395,7 +423,9 @@ class MainActivity : AppCompatActivity() {
 
     fun clearHistory(menuItem: MenuItem) {
         // Clear preferences
-        MyPreferences(this@MainActivity).saveHistory(mutableListOf())
+        synchronized(historyLock) {
+            MyPreferences(this@MainActivity).saveHistory(mutableListOf())
+        }
         // Clear drawer
         historyAdapter.clearHistory()
     }
@@ -461,59 +491,123 @@ class MainActivity : AppCompatActivity() {
             binding.input.isCursorVisible = true
         }
 
-        lifecycleScope.launch(Dispatchers.Default) {
-            withContext(Dispatchers.Main) {
-                // Vibrate when key pressed
-                keyVibration(view)
-            }
+        // Vibrate when key pressed
+        keyVibration(view)
 
-            val formerValue = binding.input.text.toString()
-            val cursorPosition = binding.input.selectionStart
-            val leftValue = formerValue.subSequence(0, cursorPosition).toString()
-            val leftValueFormatted =
-                NumberFormatter.format(leftValue, decimalSeparatorSymbol, groupingSeparatorSymbol, numberingSystem)
-            val rightValue = formerValue.subSequence(cursorPosition, formerValue.length).toString()
+        val formerValue = binding.input.text.toString()
+        var cursorPosition = binding.input.selectionStart
+        if (cursorPosition < 0 || cursorPosition > formerValue.length) {
+            cursorPosition = formerValue.length
+        }
+        val leftValue = formerValue.subSequence(0, cursorPosition).toString()
+        val leftValueFormatted =
+            NumberFormatter.format(leftValue, decimalSeparatorSymbol, groupingSeparatorSymbol, numberingSystem)
+        val rightValue = formerValue.subSequence(cursorPosition, formerValue.length).toString()
 
-            val newValue = leftValue + value + rightValue
+        val newValue = leftValue + value + rightValue
 
-            val newValueFormatted =
-                NumberFormatter.format(newValue, decimalSeparatorSymbol, groupingSeparatorSymbol, numberingSystem)
+        val newValueFormatted =
+            NumberFormatter.format(newValue, decimalSeparatorSymbol, groupingSeparatorSymbol, numberingSystem)
 
-            withContext(Dispatchers.Main) {
-                // Update Display
-                binding.input.setText(newValueFormatted)
+        // Update Display
+        binding.input.setText(newValueFormatted)
 
-                // Set cursor position
-                if (isValueInt) {
-                    val cursorOffset = newValueFormatted.length - newValue.length
-                    binding.input.setSelection(cursorPosition + value.length + cursorOffset)
-                } else {
-                    val desiredCursorPosition = leftValueFormatted.length + value.length
-                    // Limit the cursor position to the length of the input
-                    val safeCursorPosition = desiredCursorPosition.coerceAtMost(binding.input.text.length)
-                    binding.input.setSelection(safeCursorPosition)
-                }
-            }
+        // Set cursor position
+        if (isValueInt) {
+            val cursorOffset = newValueFormatted.length - newValue.length
+            binding.input.setSelection(
+                (cursorPosition + value.length + cursorOffset)
+                    .coerceIn(0, binding.input.text.length)
+            )
+        } else {
+            val desiredCursorPosition = leftValueFormatted.length + value.length
+            // Limit the cursor position to the length of the input
+            val safeCursorPosition = desiredCursorPosition.coerceIn(0, binding.input.text.length)
+            binding.input.setSelection(safeCursorPosition)
         }
     }
 
+    private fun evaluateCalculation(calculation: String, degreeMode: Boolean): CalculationOutcome {
+        synchronized(calculationLock) {
+            division_by_0 = false
+            domain_error = false
+            syntax_error = false
+            is_infinity = false
+            require_real_number = false
+
+            val calculationTmp = Expression().getCleanExpression(
+                calculation,
+                decimalSeparatorSymbol,
+                groupingSeparatorSymbol
+            )
+            val precision = MyPreferences(this).numberPrecision?.toIntOrNull() ?: 10
+            var result = Calculator(precision).evaluate(calculationTmp, degreeMode)
+
+            val outcome = CalculationOutcome(
+                result = result,
+                divisionByZero = division_by_0,
+                domainError = domain_error,
+                syntaxError = syntax_error,
+                isInfinity = is_infinity,
+                requireRealNumber = require_real_number
+            )
+            if (outcome.hasError) return outcome
+
+            result = roundResult(result)
+            return outcome.copy(result = result)
+        }
+    }
+
+    private fun formatResult(result: BigDecimal): String {
+        val resultString = result.toString()
+        val resultWithoutZeros = if (resultString.contains('E') || resultString.contains('e')) {
+            resultString
+        } else {
+            val resultSplited = resultString.split('.')
+            if (resultSplited.size > 1) {
+                val resultPartAfterDecimalSeparator = resultSplited[1].trimEnd('0')
+                if (resultPartAfterDecimalSeparator.isEmpty()) {
+                    resultSplited[0]
+                } else {
+                    resultSplited[0] + "." + resultPartAfterDecimalSeparator
+                }
+            } else {
+                resultString
+            }
+        }
+        return NumberFormatter.format(
+            resultWithoutZeros.replace(".", decimalSeparatorSymbol),
+            decimalSeparatorSymbol,
+            groupingSeparatorSymbol,
+            numberingSystem
+        )
+    }
+
     private fun roundResult(result: BigDecimal): BigDecimal {
-        val numberPrecision = MyPreferences(this).numberPrecision!!.toInt()
+        val numberPrecision = MyPreferences(this).numberPrecision?.toIntOrNull() ?: 10
         var newResult = result.setScale(numberPrecision, RoundingMode.HALF_EVEN)
-        if (MyPreferences(this).numberIntoScientificNotation && (newResult >= BigDecimal(9999) || newResult <= BigDecimal(
-                0.1
-            ))
+        val absoluteResult = newResult.abs()
+        if (MyPreferences(this).numberIntoScientificNotation &&
+            (absoluteResult >= BigDecimal(9999) ||
+                (absoluteResult > BigDecimal.ZERO && absoluteResult <= BigDecimal(0.1)))
         ) {
-            val scientificString = String.format(Locale.US, "%.4g", result)
-            newResult = BigDecimal(scientificString)
+            try {
+                val scientificString = String.format(Locale.US, "%.4g", result)
+                newResult = BigDecimal(scientificString)
+            } catch (e: Exception) {
+                // Keep the non-scientific rounded result if conversion fails
+            }
         }
 
         // Fix how is displayed 0 with BigDecimal
         val tempResult = newResult.toString().replace("E-", "").replace("E", "")
-        val allCharsEqualToZero = tempResult.all { it == '0' }
+        val allCharsEqualToZero = tempResult.isNotEmpty() &&
+            tempResult.all { it == '0' || it == '.' || it == '-' }
+        val resultString = newResult.toString()
         if (
             allCharsEqualToZero
-            || newResult.toString().startsWith("0E")
+            || resultString.startsWith("0E")
+            || resultString.startsWith("-0E")
         ) {
             return BigDecimal.ZERO
         }
@@ -559,157 +653,118 @@ class MainActivity : AppCompatActivity() {
         //isDegreeModeActivated = !isDegreeModeActivated
     }
 
+    private fun trimHistoryAdapter() {
+        val historySize = MyPreferences(this@MainActivity).historySize?.toIntOrNull() ?: 50
+        while (historySize != -1 && historyAdapter.itemCount > historySize && historyAdapter.itemCount > 0) {
+            historyAdapter.removeFirstHistoryElement()
+        }
+        if (historyAdapter.itemCount > 0) {
+            binding.historyRecylcleView.scrollToPosition(historyAdapter.itemCount - 1)
+        }
+    }
+
     @SuppressLint("SetTextI18n")
     private fun updateResultDisplay() {
+        val calculation = binding.input.text.toString()
+        val degreeMode = isDegreeModeActivated
+        val requestId = ++calculationRequestId
+
+        // Reset text color
+        setErrorColor(false)
+
+        if (calculation.isEmpty()) {
+            binding.resultDisplay.text = ""
+            return
+        }
+
         lifecycleScope.launch(Dispatchers.Default) {
-            // Reset text color
-            setErrorColor(false)
+            val outcome = evaluateCalculation(calculation, degreeMode)
+            if (requestId != calculationRequestId) return@launch
 
-            val calculation = binding.input.text.toString()
+            if (!outcome.hasError) {
+                val formattedResult = formatResult(outcome.result)
 
-            if (calculation != "") {
-                division_by_0 = false
-                domain_error = false
-                syntax_error = false
-                is_infinity = false
-                require_real_number = false
+                withContext(Dispatchers.Main) {
+                    if (requestId != calculationRequestId) return@withContext
+                    binding.resultDisplay.text = if (formattedResult != calculation) formattedResult else ""
+                }
 
-                val calculationTmp = Expression().getCleanExpression(
-                    binding.input.text.toString(),
-                    decimalSeparatorSymbol,
-                    groupingSeparatorSymbol
-                )
-                calculationResult =
-                    Calculator(MyPreferences(this@MainActivity).numberPrecision!!.toInt()).evaluate(
-                        calculationTmp,
-                        isDegreeModeActivated
-                    )
+                // Save to history if the option autoSaveCalculationWithoutEqualButton is enabled
+                if (MyPreferences(this@MainActivity).autoSaveCalculationWithoutEqualButton &&
+                    calculation != formattedResult
+                ) {
+                    if (requestId != calculationRequestId) return@launch
 
-                // If result is a number and it is finite
-                if (!(division_by_0 || domain_error || syntax_error || is_infinity || require_real_number)) {
-
-                    // Round
-                    calculationResult = roundResult(calculationResult)
-                    var formattedResult = NumberFormatter.format(
-                        calculationResult.toString().replace(".", decimalSeparatorSymbol),
-                        decimalSeparatorSymbol,
-                        groupingSeparatorSymbol,
-                        numberingSystem
-                    )
-
-                    // Remove zeros at the end of the results (after point)
-                    if (!MyPreferences(this@MainActivity).numberIntoScientificNotation || !(calculationResult >= BigDecimal(
-                            9999
-                        ) || calculationResult <= BigDecimal(0.1))
-                    ) {
-                        val resultSplited = calculationResult.toString().split('.')
-                        if (resultSplited.size > 1) {
-                            val resultPartAfterDecimalSeparator = resultSplited[1].trimEnd('0')
-                            var resultWithoutZeros = resultSplited[0]
-                            if (resultPartAfterDecimalSeparator != "") {
-                                resultWithoutZeros =
-                                    resultSplited[0] + "." + resultPartAfterDecimalSeparator
+                    if (isStillTheSameCalculation_autoSaveCalculationWithoutEqualOption) {
+                        // If it's the same calculation as the previous one
+                        // Get previous calculation and update it
+                        val previousHistoryElement = synchronized(historyLock) {
+                            val preferences = MyPreferences(this@MainActivity)
+                            val previous = preferences.getHistoryElementById(lastHistoryElementId)
+                            if (previous != null) {
+                                previous.calculation = calculation
+                                previous.result = formattedResult
+                                previous.time = System.currentTimeMillis().toString()
+                                preferences.updateHistoryElementById(lastHistoryElementId, previous)
                             }
-                            formattedResult = NumberFormatter.format(
-                                resultWithoutZeros.replace(
-                                    ".",
-                                    decimalSeparatorSymbol
-                                ), decimalSeparatorSymbol,
-                                groupingSeparatorSymbol,
-                                numberingSystem
-                            )
+                            previous
                         }
-                    }
-
-                    withContext(Dispatchers.Main) {
-                        if (formattedResult != calculation) {
-                            binding.resultDisplay.text = formattedResult
+                        if (previousHistoryElement != null) {
+                            if (requestId != calculationRequestId) return@launch
+                            withContext(Dispatchers.Main) {
+                                if (requestId != calculationRequestId) return@withContext
+                                historyAdapter.updateHistoryElement(previousHistoryElement)
+                                trimHistoryAdapter()
+                            }
                         } else {
-                            binding.resultDisplay.text = ""
+                            isStillTheSameCalculation_autoSaveCalculationWithoutEqualOption = false
                         }
                     }
 
-                    // Save to history if the option autoSaveCalculationWithoutEqualButton is enabled
-                    if (MyPreferences(this@MainActivity).autoSaveCalculationWithoutEqualButton) {
-                        if (calculation != formattedResult) {
-                            val history = MyPreferences(this@MainActivity).getHistory()
+                    if (!isStillTheSameCalculation_autoSaveCalculationWithoutEqualOption) {
+                        // if it's a new calculation
 
-                            if (isStillTheSameCalculation_autoSaveCalculationWithoutEqualOption) {
-                                // If it's the same calculation as the previous one
-                                // Get previous calculation and update it
-                                val previousHistoryElement = MyPreferences(this@MainActivity).getHistoryElementById(
-                                    lastHistoryElementId
-                                )
-                                if (previousHistoryElement != null) {
-                                    previousHistoryElement.calculation = calculation
-                                    previousHistoryElement.result = formattedResult
-                                    previousHistoryElement.time = System.currentTimeMillis().toString()
-                                    MyPreferences(this@MainActivity).updateHistoryElementById(lastHistoryElementId, previousHistoryElement)
-                                    withContext(Dispatchers.Main) {
-                                        historyAdapter.updateHistoryElement(previousHistoryElement)
-                                    }
-                                }
-                            } else {
-                                // if it's a new calculation
+                        // Store time
+                        val currentTime = System.currentTimeMillis().toString()
 
-                                // Store time
-                                val currentTime = System.currentTimeMillis().toString()
-
-                                // Save to history
-                                val historyElementId = UUID.randomUUID().toString()
-                                history.add(
-                                    History(
-                                        calculation = calculation,
-                                        result = formattedResult,
-                                        time = currentTime,
-                                        id = historyElementId
-                                    )
-                                )
-
-                                lastHistoryElementId = historyElementId
-                                isStillTheSameCalculation_autoSaveCalculationWithoutEqualOption = true
-
-                                MyPreferences(this@MainActivity).saveHistory(history)
-
-                                // Update history variables in the UI
-                                withContext(Dispatchers.Main) {
-                                    historyAdapter.appendOneHistoryElement(
-                                        History(
-                                            calculation = calculation,
-                                            result = formattedResult,
-                                            time = currentTime,
-                                            id = UUID.randomUUID().toString() // Generate a random id
-                                        )
-                                    )
-
-                                    // Remove former results if > historySize preference
-                                    val historySize = MyPreferences(this@MainActivity).historySize!!.toInt()
-                                    while (historySize != -1 && historyAdapter.itemCount >= historySize && historyAdapter.itemCount > 0) {
-                                        historyAdapter.removeFirstHistoryElement()
-                                    }
-
-                                    // Scroll to the bottom of the recycle view
-                                    binding.historyRecylcleView.scrollToPosition(historyAdapter.itemCount - 1)
-                                }
-                            }
-                        }
-                    }
-
-                } else withContext(Dispatchers.Main) {
-                    if (is_infinity && !division_by_0 && !domain_error && !require_real_number) {
-                        if (calculationResult < BigDecimal.ZERO) binding.resultDisplay.text = "-" + getString(
-                            R.string.infinity
+                        // Save to history
+                        val historyElementId = UUID.randomUUID().toString()
+                        val newHistoryElement = History(
+                            calculation = calculation,
+                            result = formattedResult,
+                            time = currentTime,
+                            id = historyElementId
                         )
-                        else binding.resultDisplay.text = getString(R.string.value_too_large)
-                    } else {
+                        synchronized(historyLock) {
+                            val preferences = MyPreferences(this@MainActivity)
+                            val history = preferences.getHistory()
+                            history.add(newHistoryElement)
+                            preferences.saveHistory(history)
+                        }
+
+                        lastHistoryElementId = historyElementId
+                        isStillTheSameCalculation_autoSaveCalculationWithoutEqualOption = true
+
+                        // Update history variables in the UI
                         withContext(Dispatchers.Main) {
-                            binding.resultDisplay.text = ""
+                            if (requestId != calculationRequestId) return@withContext
+                            historyAdapter.appendOneHistoryElement(newHistoryElement)
+                            trimHistoryAdapter()
                         }
                     }
                 }
             } else {
                 withContext(Dispatchers.Main) {
-                    binding.resultDisplay.text = ""
+                    if (requestId != calculationRequestId) return@withContext
+                    if (outcome.isInfinity && !outcome.divisionByZero && !outcome.domainError && !outcome.requireRealNumber) {
+                        binding.resultDisplay.text = if (outcome.result < BigDecimal.ZERO) {
+                            "-" + getString(R.string.infinity)
+                        } else {
+                            getString(R.string.value_too_large)
+                        }
+                    } else {
+                        binding.resultDisplay.text = ""
+                    }
                 }
             }
         }
@@ -727,7 +782,10 @@ class MainActivity : AppCompatActivity() {
         // If the input is not empty
         if (textLength > 0) {
             // Get cursor's current position
-            val cursorPosition = binding.input.selectionStart
+            var cursorPosition = binding.input.selectionStart
+            if (cursorPosition < 0 || cursorPosition > textLength) {
+                cursorPosition = textLength
+            }
 
             // Get next / previous characters relative to the cursor
             val nextChar =
@@ -815,7 +873,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun pointButton(view: View) {
-        val cursorPosition = binding.input.selectionStart
+        var cursorPosition = binding.input.selectionStart
+        if (cursorPosition < 0 || cursorPosition > binding.input.text.length) {
+            cursorPosition = binding.input.text.length
+        }
         var currentNumber = ""
         if (binding.input.text.toString().isNotEmpty()) {
             var startPosition = 0
@@ -973,144 +1034,95 @@ class MainActivity : AppCompatActivity() {
 
     @SuppressLint("SetTextI18n")
     fun equalsButton(view: View) {
+        keyVibration(view)
+        val calculation = binding.input.text.toString()
+        val degreeMode = isDegreeModeActivated
+        val requestId = ++calculationRequestId
+
+        if (calculation.isEmpty()) {
+            binding.resultDisplay.text = ""
+            return
+        }
+
         lifecycleScope.launch(Dispatchers.Default) {
-            keyVibration(view)
+            val outcome = evaluateCalculation(calculation, degreeMode)
+            if (requestId != calculationRequestId) return@launch
 
-            val calculation = binding.input.text.toString()
+            if (!outcome.hasError) {
+                val formattedResult = formatResult(outcome.result)
 
-            Expression().addParenthesis(calculation)
-
-            if (calculation != "") {
-
-                val resultString = calculationResult.toString()
-                var formattedResult = NumberFormatter.format(
-                    resultString.replace(".", decimalSeparatorSymbol),
-                    decimalSeparatorSymbol,
-                    groupingSeparatorSymbol,
-                    numberingSystem
-                )
-
-                // If result is a number and it is finite
-                if (!(division_by_0 || domain_error || syntax_error || is_infinity || require_real_number)) {
-
-                    // Remove zeros at the end of the results (after point)
-                    val resultSplited = resultString.split('.')
-                    if (resultSplited.size > 1) {
-                        val resultPartAfterDecimalSeparator = resultSplited[1].trimEnd('0')
-                        var resultWithoutZeros = resultSplited[0]
-                        if (resultPartAfterDecimalSeparator != "") {
-                            resultWithoutZeros =
-                                resultSplited[0] + "." + resultPartAfterDecimalSeparator
-                        }
-                        formattedResult = NumberFormatter.format(
-                            resultWithoutZeros.replace(
-                                ".",
-                                decimalSeparatorSymbol
-                            ), decimalSeparatorSymbol, groupingSeparatorSymbol,
-                            numberingSystem
-                        )
-                    }
-
-                    // Hide the cursor before updating binding.input to avoid weird cursor movement
-                    withContext(Dispatchers.Main) {
-                        binding.input.isCursorVisible = false
-                    }
-
-                    // Display result
-                    withContext(Dispatchers.Main) { binding.input.setText(formattedResult) }
-
-                    // Set cursor
-                    withContext(Dispatchers.Main) {
-                        // Scroll to the end
-                        binding.input.setSelection(binding.input.length())
-
-                        // Hide the cursor (do not remove this, it's not a duplicate)
-                        binding.input.isCursorVisible = false
-
-                        // Clear resultDisplay
-                        binding.resultDisplay.text = ""
-                    }
-
-                    if (calculation != formattedResult) {
-                        val history = MyPreferences(this@MainActivity).getHistory()
-
-                        isStillTheSameCalculation_autoSaveCalculationWithoutEqualOption = false
-
+                var historyElementToAppend: History? = null
+                if (calculation != formattedResult) {
+                    isStillTheSameCalculation_autoSaveCalculationWithoutEqualOption = false
+                    synchronized(historyLock) {
+                        val preferences = MyPreferences(this@MainActivity)
+                        val history = preferences.getHistory()
                         // Do not save to history if the previous entry is the same as the current one
                         if (history.isEmpty() || history[history.size - 1].calculation != calculation) {
-                            // Store time
                             val currentTime = System.currentTimeMillis().toString()
-
-                            // Save to history
                             val historyElementId = UUID.randomUUID().toString()
-                            history.add(
-                                History(
-                                    calculation = calculation,
-                                    result = formattedResult,
-                                    time = currentTime,
-                                    id = historyElementId // Generate a random id
-                                )
+                            val newHistoryElement = History(
+                                calculation = calculation,
+                                result = formattedResult,
+                                time = currentTime,
+                                id = historyElementId
                             )
-
-                            MyPreferences(this@MainActivity).saveHistory(history)
-
+                            history.add(newHistoryElement)
+                            preferences.saveHistory(history)
                             lastHistoryElementId = historyElementId
-
-                            // Update history variables in the UI
-                            withContext(Dispatchers.Main) {
-                                historyAdapter.appendOneHistoryElement(
-                                    History(
-                                        calculation = calculation,
-                                        result = formattedResult,
-                                        time = currentTime,
-                                        id = UUID.randomUUID().toString() // Generate a random id
-                                    )
-                                )
-
-                                // Remove former results if > historySize preference
-                                val historySize = MyPreferences(this@MainActivity).historySize!!.toInt()
-                                while (historySize != -1 && historyAdapter.itemCount >= historySize && historyAdapter.itemCount > 0) {
-                                    historyAdapter.removeFirstHistoryElement()
-                                }
-
-                                // Scroll to the bottom of the recycle view
-                                binding.historyRecylcleView.scrollToPosition(historyAdapter.itemCount - 1)
-                            }
-                        }
-                    }
-                    isEqualLastAction = true
-                } else {
-                    withContext(Dispatchers.Main) {
-                        if (syntax_error) {
-                            setErrorColor(true)
-                            binding.resultDisplay.text = getString(R.string.syntax_error)
-                        } else if (domain_error) {
-                            setErrorColor(true)
-                            binding.resultDisplay.text = getString(R.string.domain_error)
-                        } else if (require_real_number) {
-                            setErrorColor(true)
-                            binding.resultDisplay.text = getString(R.string.require_real_number)
-                        } else if (division_by_0) {
-                            setErrorColor(true)
-                            binding.resultDisplay.text = getString(R.string.division_by_0)
-                        } else if (is_infinity) {
-                            if (calculationResult < BigDecimal.ZERO) binding.resultDisplay.text = "-" + getString(
-                                R.string.infinity
-                            )
-                            else binding.resultDisplay.text = getString(R.string.value_too_large)
-                            //} else if (result.isNaN()) {
-                            //    setErrorColor(true)
-                            //    binding.resultDisplay.setText(getString(R.string.math_error))
-                        } else {
-                            binding.resultDisplay.text = formattedResult
-                            isEqualLastAction =
-                                true // Do not clear the calculation (if you click into a number) if there is an error
+                            historyElementToAppend = newHistoryElement
                         }
                     }
                 }
 
+                if (requestId != calculationRequestId) return@launch
+
+                withContext(Dispatchers.Main) {
+                    if (requestId != calculationRequestId) return@withContext
+                    // Hide the cursor before updating bindings to avoid weird cursor movement
+                    binding.input.isCursorVisible = false
+                    binding.input.setText(formattedResult)
+                    binding.input.setSelection(binding.input.length())
+                    binding.input.isCursorVisible = false
+                    binding.resultDisplay.text = ""
+                    isEqualLastAction = true
+
+                    historyElementToAppend?.let { element ->
+                        historyAdapter.appendOneHistoryElement(element)
+                        trimHistoryAdapter()
+                    }
+                }
             } else {
-                withContext(Dispatchers.Main) { binding.resultDisplay.text = "" }
+                withContext(Dispatchers.Main) {
+                    if (requestId != calculationRequestId) return@withContext
+                    when {
+                        outcome.syntaxError -> {
+                            setErrorColor(true)
+                            binding.resultDisplay.text = getString(R.string.syntax_error)
+                        }
+                        outcome.domainError -> {
+                            setErrorColor(true)
+                            binding.resultDisplay.text = getString(R.string.domain_error)
+                        }
+                        outcome.requireRealNumber -> {
+                            setErrorColor(true)
+                            binding.resultDisplay.text = getString(R.string.require_real_number)
+                        }
+                        outcome.divisionByZero -> {
+                            setErrorColor(true)
+                            binding.resultDisplay.text = getString(R.string.division_by_0)
+                        }
+                        outcome.isInfinity -> {
+                            setErrorColor(true)
+                            binding.resultDisplay.text = if (outcome.result < BigDecimal.ZERO) {
+                                "-" + getString(R.string.infinity)
+                            } else {
+                                getString(R.string.value_too_large)
+                            }
+                        }
+                        else -> binding.resultDisplay.text = ""
+                    }
+                }
             }
         }
     }
@@ -1124,8 +1136,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun parenthesesButton(view: View) {
-        val cursorPosition = binding.input.selectionStart
+        var cursorPosition = binding.input.selectionStart
         val textLength = binding.input.text.length
+        if (cursorPosition < 0 || cursorPosition > textLength) {
+            cursorPosition = textLength
+        }
 
         var openParentheses = 0
         var closeParentheses = 0
@@ -1141,14 +1156,12 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        if (
-            !(textLength > cursorPosition && binding.input.text.toString()[cursorPosition] in "×÷+-^")
-            && (
-                    openParentheses == closeParentheses
-                            || binding.input.text.toString()[cursorPosition - 1] == '('
-                            || binding.input.text.toString()[cursorPosition - 1] in "×÷+-^"
-                    )
-        ) {
+        val nextChar = if (cursorPosition < textLength) text[cursorPosition] else null
+        val previousChar = if (cursorPosition > 0) text[cursorPosition - 1] else null
+        val nextIsOperator = nextChar != null && nextChar in "×÷+-^"
+        val canOpenHere = previousChar == null || previousChar == '(' || previousChar in "×÷+-^"
+
+        if (!nextIsOperator && (openParentheses == closeParentheses || canOpenHere)) {
             updateDisplay(view, "(")
         } else {
             updateDisplay(view, ")")
@@ -1169,7 +1182,7 @@ class MainActivity : AppCompatActivity() {
             cursorPosition = textLength
         }
 
-        if (cursorPosition != 0 && textLength != 0) {
+        if (cursorPosition > 0 && textLength != 0) {
             // Check if it is a function to delete
             val functionsList =
                 listOf("cos⁻¹(", "sin⁻¹(", "tan⁻¹(", "cos(", "sin(", "tan(", "ln(", "log(", "log₂(", "exp(")
@@ -1245,8 +1258,9 @@ class MainActivity : AppCompatActivity() {
         // Update the theme
         val themes = Themes(this)
         if (currentTheme != themes.getTheme()) {
-            (this as Activity).finish()
+            finish()
             ContextCompat.startActivity(this, this.intent, null)
+            return
         }
 
         if (appLanguage != Locale.getDefault()) {
@@ -1282,20 +1296,28 @@ class MainActivity : AppCompatActivity() {
         view.keepScreenOn = MyPreferences(this).preventPhoneFromSleepingMode
 
         // Remove former results if > historySize preference
-        // Remove from the RecycleView
-        val historySize = MyPreferences(this@MainActivity).historySize!!.toInt()
-        while (historySize != -1 && historyAdapter.itemCount >= historySize && historyAdapter.itemCount > 0) {
+        val historySize = MyPreferences(this@MainActivity).historySize?.toIntOrNull() ?: 50
+        // Remove from the preference store data
+        synchronized(historyLock) {
+            val preferences = MyPreferences(this@MainActivity)
+            val history = preferences.getHistory()
+            if (historySize >= 0) {
+                while (history.size > historySize) {
+                    history.removeAt(0)
+                }
+            }
+            preferences.saveHistory(history)
+        }
+        // Keep the RecycleView in sync with the preference store data
+        historyAdapter.updateHistoryList()
+        historyAdapter.notifyDataSetChanged()
+        while (historySize != -1 && historyAdapter.itemCount > historySize && historyAdapter.itemCount > 0) {
             historyAdapter.removeFirstHistoryElement()
         }
-        // Remove from the preference store data
-        val history = MyPreferences(this@MainActivity).getHistory()
-        while (historySize > 0 && history.size > historySize) {
-            history.removeAt(0)
-        }
-        MyPreferences(this@MainActivity).saveHistory(history)
 
         // Disable history if setting enabled
         if (historySize == 0) {
+            binding.slidingLayout.setPanelState(PanelState.COLLAPSED)
             binding.historyRecylcleView.visibility = View.GONE
             binding.slidingLayoutButton.visibility = View.GONE
             binding.slidingLayout.isEnabled = false

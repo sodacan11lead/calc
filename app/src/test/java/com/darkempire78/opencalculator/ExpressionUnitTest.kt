@@ -1,6 +1,8 @@
 package com.darkempire78.opencalculator
 
 import com.darkempire78.opencalculator.calculator.Calculator
+import com.darkempire78.opencalculator.calculator.division_by_0
+import com.darkempire78.opencalculator.calculator.domain_error
 import com.darkempire78.opencalculator.calculator.parser.Expression
 import org.junit.Assert.assertEquals
 import org.junit.BeforeClass
@@ -56,6 +58,38 @@ class ExpressionUnitTest {
 
         result = calculate("(50+2)+(1+2)%", false).toDouble()
         assertEquals(53.56, result, 0.0)
+    }
+
+    @Test
+    fun percentage_with_grouped_and_nested_operands_isCorrect() {
+        assertEquals(0.3, calculate("2*(10+5)%", false).toDouble(), 1e-10)
+        assertEquals(400.0, calculate("8/(2)%", false).toDouble(), 0.0)
+        assertEquals(53.5, calculate("2+(50+3%)", false).toDouble(), 0.0)
+        assertEquals(3.21, calculate("1+2+(3+4)%", false).toDouble(), 1e-10)
+        assertEquals(2.01, calculate("2+sin(30)%", true).toDouble(), 1e-10)
+    }
+
+    @Test
+    fun tangent_undefined_for_quadrant_angles_isCorrect() {
+        domain_error = false
+        val degreeResult = calculate("tan(90)", true).toDouble()
+        assertEquals(0.0, degreeResult, 0.0)
+        assertEquals(true, domain_error)
+
+        domain_error = false
+        val radianResult = calculate("tan(π/2)", false).toDouble()
+        assertEquals(0.0, radianResult, 0.0)
+        assertEquals(true, domain_error)
+        domain_error = false
+    }
+
+    @Test
+    fun zero_to_negative_power_sets_division_by_zero() {
+        division_by_0 = false
+        val result = calculate("0^-2", false).toDouble()
+        assertEquals(0.0, result, 0.0)
+        assertEquals(true, division_by_0)
+        division_by_0 = false
     }
 
     @Test
@@ -225,7 +259,8 @@ class ExpressionUnitTest {
         assertEquals(-0.6427876096865393, result, 0.0)
 
         result = calculate("sin(5!)", true).toDouble()
-        assertEquals(0.8660254037844387, result, 0.0)
+        // Allow a 1 ULP difference between the JVM and Android trig implementations.
+        assertEquals(0.8660254037844387, result, 1e-14)
 
         result = calculate("sin(1+1)", true).toDouble()
         assertEquals(0.03489949670250097, result, 0.0)

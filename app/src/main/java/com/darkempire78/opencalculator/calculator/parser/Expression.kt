@@ -46,61 +46,116 @@ class Expression {
      * to respect the user friend (non-mathematical) way (see issue #35)
      */
     private fun getPercentString(calculation: String): String {
-        val percentPos = calculation.lastIndexOf('%')
-        if (percentPos < 1) {
-            return calculation
-        }
-        // find the last operator before the last %
-        val operatorBeforePercentPos = calculation.subSequence(0, percentPos).lastIndexOfAny(charArrayOf('-', '+', '*', '/', '(', ')'))
-
-        if (operatorBeforePercentPos < 1) {
-            return calculation
-        }
-
-        if (calculation[operatorBeforePercentPos] == '*') {
-            return calculation
-        }
-
-        if(calculation[operatorBeforePercentPos] == '/') {
-            // insert brackets into percentage. Fixes 900/10% -> 900/(10/100), not 900/10/100 which evals differently.
-            // also prevents it from doing the rest of this function, which screws the calculation up
-            val stringFirst = calculation.substring(0, operatorBeforePercentPos+1)
-            val stringMiddle = calculation.substring(operatorBeforePercentPos+1, percentPos+1)
-            val stringLast = calculation.substring(percentPos+1, calculation.length)
-            return "$stringFirst($stringMiddle)$stringLast"
-        }
-
-        // extract the first part of the calculation
-        var calculationStringFirst = calculation.subSequence(0, operatorBeforePercentPos).toString()
-
-        // recursively parse it
-        if (calculationStringFirst.contains('%')) {
-            calculationStringFirst = getPercentString(calculationStringFirst)
-        }
-        // check if there are already some parenthesis, so we skip formatting
-        if (calculation[operatorBeforePercentPos] == '(') {
-            return calculationStringFirst + calculation.subSequence(operatorBeforePercentPos, calculation.length)
-        }
-        if (calculation[operatorBeforePercentPos] == ')') {
-            val openParenPos = calculation.subSequence(0, operatorBeforePercentPos).lastIndexOfAny(
-                charArrayOf('('))
-            if (openParenPos == 0){
-                return calculationStringFirst + calculation.subSequence(operatorBeforePercentPos, calculation.length)
-            }
-            if (openParenPos > 0) {
-                val operatorBeforeParen = calculation.subSequence(0, openParenPos).lastIndexOfAny(
-                    charArrayOf('+', '-', '*', '/')
-                )
-                calculationStringFirst = calculation.substring(0, operatorBeforeParen)
-                return calculationStringFirst + calculation[operatorBeforeParen] + calculationStringFirst + "*(" + calculation.subSequence(openParenPos + 1, percentPos - 1) + ")" + calculation.subSequence(percentPos, calculation.length)
+        var result = calculation
+        // Transform the first remaining percentage on each iteration. Every
+        // transformation removes one '%' character, so this always terminates.
+        while (result.contains('%')) {
+            val percentPos = result.indexOf('%')
+            if (percentPos == 0) {
+                result = "/100" + result.substring(1)
+                continue
             }
 
+            val operandStart = findOperandStart(result, percentPos)
+            val scopeStart = findScopeStart(result, percentPos)
+            val operatorPos = operandStart - 1
+            val suffix = result.substring(percentPos + 1)
+
+            if (operatorPos < scopeStart || operatorPos < 0) {
+                result = result.substring(0, percentPos) + "/100" + suffix
+                continue
+            }
+
+            val operator = result[operatorPos]
+            if (operator !in "+-*/") {
+                result = result.substring(0, percentPos) + "/100" + suffix
+                continue
+            }
+
+            val isUnaryOperator = (operator == '+' || operator == '-') &&
+                (operatorPos == scopeStart || result[operatorPos - 1] in "+-*/^(")
+            if (isUnaryOperator) {
+                result = result.substring(0, percentPos) + "/100" + suffix
+                continue
+            }
+
+            val operand = result.substring(operandStart, percentPos)
+            result = when (operator) {
+                '*' -> {
+                    result.substring(0, percentPos) + "/100" + suffix
+                }
+                '/' -> {
+                    // Fixes 900/10% -> 900/(10/100), not 900/10/100 which evaluates differently.
+                    result.substring(0, operandStart) + "(" + operand + "/100)" + suffix
+                }
+                else -> {
+                    // For + and - the percentage is relative to the left operand:
+                    // X + Y% -> (X) + (X) * (Y) / 100
+                    val leftStart = scopeStart
+                    val left = result.substring(leftStart, operatorPos)
+                    if (left.isBlank()) {
+                        result.substring(0, percentPos) + "/100" + suffix
+                    } else {
+                        result.substring(0, leftStart) +
+                            "(" + left + ")" + operator + "(" + left + ")*(" + operand + ")/100" +
+                            suffix
+                    }
+                }
+            }
         }
-        calculationStringFirst = "($calculationStringFirst)"
+        return result
+    }
 
-        // modify the calculation to have something like (X)+(Y%*X)
-        return calculationStringFirst + calculation[operatorBeforePercentPos] + calculationStringFirst + "*(" + calculation.subSequence(operatorBeforePercentPos + 1, percentPos) + ")" + calculation.subSequence(percentPos, calculation.length)
+    /**
+     * Returns the start index of the operand immediately before [percentPos].
+     * Operands can include numbers, constants, postfix '!' and parenthesized
+     * groups (including function calls such as sin(30)).
+     */
+    private fun findOperandStart(calculation: String, percentPos: Int): Int {
+        var i = percentPos - 1
+        while (i >= 0) {
+            val c = calculation[i]
+            when {
+                c == ')' -> {
+                    var depth = 0
+                    var j = i
+                    var matchingOpen = -1
+                    while (j >= 0) {
+                        if (calculation[j] == ')') {
+                            depth++
+                        } else if (calculation[j] == '(') {
+                            depth--
+                            if (depth == 0) {
+                                matchingOpen = j
+                                break
+                            }
+                        }
+                        j--
+                    }
+                    if (matchingOpen < 0) return i + 1
+                    i = matchingOpen - 1
+                }
+                c.isLetterOrDigit() || c == '.' || c == '!' || c == 'π' -> i--
+                else -> break
+            }
+        }
+        return i + 1
+    }
 
+    /**
+     * Returns the start of the parenthesis scope containing [position].
+     */
+    private fun findScopeStart(calculation: String, position: Int): Int {
+        val openParentheses = ArrayList<Int>()
+        for (i in 0 until position) {
+            when (calculation[i]) {
+                '(' -> openParentheses.add(i)
+                ')' -> if (openParentheses.isNotEmpty()) {
+                    openParentheses.removeAt(openParentheses.size - 1)
+                }
+            }
+        }
+        return if (openParentheses.isEmpty()) 0 else openParentheses.last() + 1
     }
 
     fun addParenthesis(calculation: String): String {
@@ -206,9 +261,8 @@ class Expression {
         var cleanCalculation = calculation
         var parenthesisOpened = 0
 
-        val cleanCalculationLength = cleanCalculation.length
         var i = 0
-        while (i < cleanCalculationLength) {
+        while (i < cleanCalculation.length) {
             if (i < cleanCalculation.length - 1) {
                 if (parenthesisOpened > 0) {
                     if (cleanCalculation[i+1] in "(*-/+^") {

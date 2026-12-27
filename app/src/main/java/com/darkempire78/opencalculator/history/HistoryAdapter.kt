@@ -35,11 +35,9 @@ class HistoryAdapter(
         }
 
         fun appendHistory(historyList: List<History>) {
+            val insertionStart = this.history.size
             this.history.addAll(historyList)
-            notifyItemRangeInserted(
-                this.history.size,
-                historyList.size - 1
-            )
+            notifyItemRangeInserted(insertionStart, historyList.size)
         }
 
         fun appendOneHistoryElement(history: History) {
@@ -54,6 +52,7 @@ class HistoryAdapter(
         }
 
         fun removeHistoryElement(position: Int){
+            if (position !in history.indices) return
             // No idea why, but time.isNotEmpty() is not working, only time.isNullOrEmpty() works
             val historyElement = history[position]
             if (!historyElement.time.isNullOrEmpty()){
@@ -78,15 +77,19 @@ class HistoryAdapter(
             this.history = MyPreferences(context).getHistory()
         }
         fun updateHistoryElement(historyElement: History) {
+            val previousSize = this.history.size
             updateHistoryList()
             val position = this.history.indexOfFirst { it.id == historyElement.id }
-            if (position != -1) {
+            if (this.history.size != previousSize || position == -1) {
+                notifyDataSetChanged()
+            } else {
                 this.history[position] = historyElement
                 notifyItemChanged(position)
             }
         }
 
         fun removeFirstHistoryElement() {
+            if (this.history.isEmpty()) return
             this.history.removeAt(0)
             notifyItemRemoved(0)
         }
@@ -104,6 +107,7 @@ class HistoryAdapter(
             private val sameDateSeparator: View = itemView.findViewById(R.id.history_same_date_separator)
 
             private fun wrapInParenthesis(string: String): String {
+                if (string.isEmpty()) return string
                 // Verify it is not already in parenthesis
                 return if (string.first() != '(' || string.last() != ')') {
                     "($string)"
@@ -117,50 +121,46 @@ class HistoryAdapter(
                 calculation.text = historyElement.calculation
                 result.text = historyElement.result
                 // To avoid crashes with former histories that do not have stored dates
-                if (historyElement.time.isNullOrEmpty()) {
+                val historyTime = historyElement.time.toLongOrNull()
+                if (historyTime == null) {
                     time.visibility = View.GONE
+                    separator.visibility = View.VISIBLE
+                    sameDateSeparator.visibility = View.GONE
                 } else {
+                    val now = System.currentTimeMillis()
                     time.text = DateUtils.getRelativeTimeSpanString(
-                        historyElement.time.toLong(),
-                        System.currentTimeMillis(),
+                        historyTime,
+                        now,
                         DateUtils.DAY_IN_MILLIS,
                         DateUtils.FORMAT_ABBREV_RELATIVE,
                     )
                     // Check if the former result has the same date -> hide the date
-                    if (position > 0) {
-                        if (
-                            !history[position-1].time.isNullOrEmpty()
-                            && DateUtils.getRelativeTimeSpanString(
-                                history[position-1].time.toLong(),
-                                System.currentTimeMillis(),
-                                DateUtils.DAY_IN_MILLIS,
-                                DateUtils.FORMAT_ABBREV_RELATIVE,
-                            ) == time.text)
-                        {
-                            time.visibility = View.GONE
-                        } else {
-                            time.visibility = View.VISIBLE
-                        }
+                    val previousTime = if (position > 0) history[position - 1].time.toLongOrNull() else null
+                    if (position > 0 && previousTime != null &&
+                        DateUtils.getRelativeTimeSpanString(
+                            previousTime,
+                            now,
+                            DateUtils.DAY_IN_MILLIS,
+                            DateUtils.FORMAT_ABBREV_RELATIVE,
+                        ) == time.text
+                    ) {
+                        time.visibility = View.GONE
                     } else {
                         time.visibility = View.VISIBLE
                     }
                     // Check if the next result has the same date -> hide the separator
-                    if (position+1 < history.size) {
-                        if (
-                            DateUtils.getRelativeTimeSpanString(
-                                history[position+1].time.toLong(),
-                                System.currentTimeMillis(),
-                                DateUtils.DAY_IN_MILLIS,
-                                DateUtils.FORMAT_ABBREV_RELATIVE,
-                            ) == time.text)
-                        {
-                            separator.visibility = View.GONE
-                            // Add more space when it's the same date than the next history element
-                            sameDateSeparator.visibility = View.VISIBLE
-                        } else {
-                            separator.visibility = View.VISIBLE
-                            sameDateSeparator.visibility = View.GONE
-                        }
+                    val nextTime = if (position + 1 < history.size) history[position + 1].time.toLongOrNull() else null
+                    if (nextTime != null &&
+                        DateUtils.getRelativeTimeSpanString(
+                            nextTime,
+                            now,
+                            DateUtils.DAY_IN_MILLIS,
+                            DateUtils.FORMAT_ABBREV_RELATIVE,
+                        ) == time.text
+                    ) {
+                        separator.visibility = View.GONE
+                        // Add more space when it's the same date than the next history element
+                        sameDateSeparator.visibility = View.VISIBLE
                     } else {
                         separator.visibility = View.VISIBLE
                         sameDateSeparator.visibility = View.GONE
@@ -180,7 +180,7 @@ class HistoryAdapter(
                 calculation.setOnLongClickListener {
                     if (MyPreferences(itemView.context).longClickToCopyValue) {
                         val clipboardManager = itemView.context.getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboardManager.setPrimaryClip(ClipData.newPlainText(R.string.copied_history_calculation.toString(), historyElement.calculation))
+                        clipboardManager.setPrimaryClip(ClipData.newPlainText(itemView.context.getString(R.string.copied_history_calculation), historyElement.calculation))
                         if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2)
                             Toast.makeText(itemView.context, R.string.value_copied, Toast.LENGTH_SHORT).show()
                         true // Or false if not consumed}
@@ -192,7 +192,7 @@ class HistoryAdapter(
                 result.setOnLongClickListener {
                     if (MyPreferences(itemView.context).longClickToCopyValue) {
                         val clipboardManager = itemView.context.getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboardManager.setPrimaryClip(ClipData.newPlainText(R.string.copied_history_result.toString(), historyElement.result))
+                        clipboardManager.setPrimaryClip(ClipData.newPlainText(itemView.context.getString(R.string.copied_history_result), historyElement.result))
                         if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2)
                             Toast.makeText(itemView.context, R.string.value_copied, Toast.LENGTH_SHORT).show()
                         true // Or false if not consumed

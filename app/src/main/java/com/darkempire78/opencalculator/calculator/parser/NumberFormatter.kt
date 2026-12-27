@@ -65,7 +65,7 @@ object NumberFormatter {
                 .joinToString(groupingSeparatorSymbol)  // joinedToString: 011,00
                 .reversed()                             // reversed      : 00,110
         } else {
-            return formatIndianNumberingSystem(integers)
+            return formatIndianNumberingSystem(integers, groupingSeparatorSymbol)
         }
     }
 
@@ -73,7 +73,7 @@ object NumberFormatter {
         return text.replace(groupingSeparatorSymbol, "")
     }
 
-    private fun formatIndianNumberingSystem(numberStr: String): String {
+    private fun formatIndianNumberingSystem(numberStr: String, groupingSeparatorSymbol: String): String {
         val isNegative = numberStr.startsWith("-")
         val numberWithoutSign = if (isNegative) numberStr.substring(1) else numberStr
 
@@ -90,14 +90,14 @@ object NumberFormatter {
             count++
 
             when {
-                /** First comma comes after 3 digits **/
+                /** First separator comes after 3 digits **/
                 count == 3 && i != 0 -> {
-                    result.append(',')
+                    result.append(groupingSeparatorSymbol)
                     count = 0
                 }
-                /** Subsequent commas every 2 digits **/
+                /** Subsequent separators every 2 digits **/
                 count == 2 && i != 0 && length - i > 3 -> {
-                    result.append(',')
+                    result.append(groupingSeparatorSymbol)
                     count = 0
                 }
             }

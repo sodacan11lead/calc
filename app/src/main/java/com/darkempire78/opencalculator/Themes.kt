@@ -43,11 +43,11 @@ class Themes(private val context: Context) {
                 else
                     context.getString(R.string.theme_system)
 
-            val styles = hashMapOf(
-                SYSTEM_STYLE_INDEX to systemName,
-                LIGHT_STYLE_INDEX to context.getString(R.string.theme_light),
-                DARK_STYLE_INDEX to context.getString(R.string.theme_dark),
-                AMOLED_STYLE_INDEX to context.getString(R.string.theme_amoled)
+            val styles = listOf(
+                systemName,
+                context.getString(R.string.theme_light),
+                context.getString(R.string.theme_dark),
+                context.getString(R.string.theme_amoled)
             )
 
             val checkedItem = when (preferences.theme) {
@@ -62,7 +62,7 @@ class Themes(private val context: Context) {
                 }
             }
 
-            builder.setSingleChoiceItems(styles.values.toTypedArray(), checkedItem) { dialog, which ->
+            builder.setSingleChoiceItems(styles.toTypedArray(), checkedItem) { dialog, which ->
                 when (which) {
                     SYSTEM_STYLE_INDEX -> {
                         // system style uses the Material You theme if supported
@@ -108,26 +108,25 @@ class Themes(private val context: Context) {
             theme = if (DynamicColors.isDynamicColorAvailable()) MATERIAL_YOU_THEME_INDEX else DEFAULT_THEME_INDEX
             MyPreferences(context).theme = theme
         }
-        return themeMap[theme] ?: DEFAULT_THEME_INDEX
+        return themeMap[theme] ?: themeMap.getValue(DEFAULT_THEME_INDEX)
     }
 
     fun getThemeNameFromId(themeID: Int) : String {
-        var theme = "THEME"
-        when (themeID) {
+        return when (themeID) {
             DEFAULT_THEME_INDEX -> {
-                theme = if (MyPreferences(this.context).forceDayNight == AppCompatDelegate.MODE_NIGHT_YES) {
-                    context.getString(R.string.theme_dark)
-                } else {
-                    context.getString(R.string.theme_light)
+                when (MyPreferences(this.context).forceDayNight) {
+                    AppCompatDelegate.MODE_NIGHT_YES -> context.getString(R.string.theme_dark)
+                    AppCompatDelegate.MODE_NIGHT_NO -> context.getString(R.string.theme_light)
+                    else -> context.getString(R.string.theme_system)
                 }
             }
             MATERIAL_YOU_THEME_INDEX -> {
-                theme = "${context.getString(R.string.theme_system)} (${context.getString(R.string.theme_material_you)})"
+                "${context.getString(R.string.theme_system)} (${context.getString(R.string.theme_material_you)})"
             }
             AMOLED_THEME_INDEX -> {
-                theme = context.getString(R.string.theme_amoled)
+                context.getString(R.string.theme_amoled)
             }
+            else -> context.getString(R.string.theme_system)
         }
-        return theme
     }
 }

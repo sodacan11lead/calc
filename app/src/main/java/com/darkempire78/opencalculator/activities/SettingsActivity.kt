@@ -107,15 +107,15 @@ class SettingsActivity : AppCompatActivity() {
             val builder = MaterialAlertDialogBuilder(context)
             builder.background = ContextCompat.getDrawable(context, R.drawable.rounded)
 
-            val numberingSystem = hashMapOf(
-                0 to NumberingSystem.INTERNATIONAL.description,
-                1 to NumberingSystem.INDIAN.description
+            val numberingSystems = listOf(
+                NumberingSystem.INTERNATIONAL.description,
+                NumberingSystem.INDIAN.description
             )
 
-            val checkedItem = preferences.numberingSystem
+            val checkedItem = preferences.numberingSystem.coerceIn(0, numberingSystems.lastIndex)
 
             builder.setSingleChoiceItems(
-                numberingSystem.values.toTypedArray(),
+                numberingSystems.toTypedArray(),
                 checkedItem
             ) { dialog, which ->
                 when (which) {

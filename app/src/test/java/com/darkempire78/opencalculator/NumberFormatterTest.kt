@@ -180,6 +180,19 @@ class NumberFormatterTest {
     }
 
     @Test
+    fun `given comma as decimal separator then Indian formatting uses the configured grouping separator`() {
+        // Given
+        val number = "1234567,89"
+
+        // When
+        val result = formatter.format(number, ",", ".", NumberingSystem.INDIAN)
+
+        // Then
+        val expected = "12.34.567,89"
+        assertEquals(expected, result)
+    }
+
+    @Test
     fun `given a floating point number then formatting in Indian Numbering System`() {
         // Given
         val number = "1234567.890"

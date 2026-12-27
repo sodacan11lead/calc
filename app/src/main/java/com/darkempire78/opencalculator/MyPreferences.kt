@@ -94,8 +94,12 @@ class MyPreferences(context: Context) {
     fun saveHistory(history: List<History>){
         val gson = Gson()
         val history2 = history.toMutableList()
-        while (historySize!!.toInt() > 0 && history2.size > historySize!!.toInt()) {
-            history2.removeAt(0)
+        val maxHistorySize = historySize?.toIntOrNull() ?: 50
+        // -1 means unlimited, 0 disables history (and clears previously saved entries)
+        if (maxHistorySize >= 0) {
+            while (history2.size > maxHistorySize) {
+                history2.removeAt(0)
+            }
         }
         MyPreferences(ctx).history = gson.toJson(history2) // Convert to json
     }
