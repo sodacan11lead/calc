@@ -1,6 +1,6 @@
 <div align="center">
 
-<img width="200" src="app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png" alt="OpenCalc" align="center">
+<img width="200" src="fastlane/metadata/android/en-US/images/icon.png" alt="OpenCalc" align="center">
 
 # OpenCalc
 
@@ -83,16 +83,6 @@ Join the Discord server!
 Pull requests are welcome. For major changes, please open an issue first to discuss what you would like to change.
 
 Please make sure to update tests as appropriate.
-
-## 🌎 Translations
-
-You can help translate OpenCalc on [Hosted Weblate](https://hosted.weblate.org/engage/opencalc/).
-
-<h3>Translation status</h3>
-<br>
-<a href="https://hosted.weblate.org/engage/opencalc/">
-      <img src="https://hosted.weblate.org/widget/opencalc/horizontal-auto.svg" alt="Translation status" />
-</a>
 
 ## 📜 License
 

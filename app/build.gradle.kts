@@ -1,7 +1,6 @@
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.kotlin)
-    alias(libs.plugins.compose.compiler)
 }
 
 android {
@@ -44,10 +43,6 @@ android {
         localeFilters += listOf("en")
     }
 
-    viewBinding {
-        enable = true
-    }
-
     buildFeatures {
         viewBinding = true
         buildConfig = true
@@ -63,18 +58,14 @@ android {
 }
 
 dependencies {
-    implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.jar"))))
-    implementation(libs.androidx.runtime)
-    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.core)
     implementation(libs.androidx.appcompat)
-    implementation(libs.androidx.preference.ktx)
+    implementation(libs.androidx.preference)
     implementation(libs.androidx.constraintlayout)
     implementation(libs.material)
-    implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.androidslidinguppanel)
-    implementation(libs.androidx.preference.ktx)
+    implementation(libs.gson)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
-    implementation(libs.gson)
 }

@@ -22,7 +22,6 @@
 
         <item name="text_category_color">@color/material_dynamic_primary40</item>
 
-        <item name="about_button_color">@color/text_color</item>
 
         <item name="colorSecondary">@color/material_dynamic_primary40</item>
 

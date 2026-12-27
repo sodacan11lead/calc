@@ -71,26 +71,12 @@
             android:layout_marginHorizontal="15dp"/>
 
         <TextView
-            android:id="@+id/about_translate"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:color="?attr/text_color"
-            android:text="@string/about_help_translate"
-            app:layout_constraintTop_toBottomOf="@+id/about_donate"
-            app:drawableLeftCompat="@drawable/translate"
-            android:drawablePadding="20dp"
-            android:paddingVertical="12dp"
-            android:gravity="center_vertical"
-            android:textSize="@dimen/about_text"
-            android:layout_marginHorizontal="15dp"/>
-
-        <TextView
             android:id="@+id/about_rate"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             app:color="?attr/text_color"
             android:text="@string/about_help_rate"
-            app:layout_constraintTop_toBottomOf="@+id/about_translate"
+            app:layout_constraintTop_toBottomOf="@+id/about_donate"
             app:drawableLeftCompat="@drawable/rate"
             android:drawablePadding="20dp"
             android:paddingVertical="12dp"

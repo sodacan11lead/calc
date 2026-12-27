@@ -33,7 +33,6 @@
         <item name="button_ripple_color">@color/button_ripple_color</item>
 
         <item name="separator_color">@color/background_color</item>
-        <item name="about_button_color">@color/button_color</item>
 
         <item name="popupMenuStyle">@style/Widget.Material3.PopupMenu</item>
 
@@ -69,7 +68,6 @@
         <item name="button_ripple_color">@color/amoled_button_ripple_color</item>
 
         <item name="separator_color">@color/amoled_separator_color</item>
-        <item name="about_button_color">@color/amoled_text_third_color</item>
 
         <item name="colorSecondary">@color/amoled_text_third_color</item>
 
@@ -92,8 +90,6 @@
         <item name="button_equals_color">@color/material_dynamic_primary90</item>
 
         <item name="text_category_color">@color/material_dynamic_primary70</item>
-
-        <item name="about_button_color">@color/material_dynamic_tertiary90</item>
 
         <item name="colorSecondary">@color/material_dynamic_primary70</item>
         <item name="materialSwitchStyle">@style/Widget.App.Switch.Light_Material</item>

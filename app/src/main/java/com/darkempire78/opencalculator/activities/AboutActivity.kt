@@ -3,10 +3,7 @@ package com.darkempire78.opencalculator.activities
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.view.ViewGroup
-import android.widget.ImageView
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.darkempire78.opencalculator.BuildConfig
@@ -48,15 +45,6 @@ class AboutActivity : AppCompatActivity() {
         }
         binding.aboutBackButtonHitbox.setOnClickListener {
             finish()
-        }
-
-        // Translate
-        binding.aboutTranslate.setOnClickListener {
-            val browserIntent = Intent(
-                Intent.ACTION_VIEW,
-                Uri.parse("https://hosted.weblate.org/engage/opencalc/")
-            )
-            startActivity(browserIntent)
         }
 
         // Rate

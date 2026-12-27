@@ -85,8 +85,6 @@
     <string name="settings_category_history">HISTORY</string>
     <string name="settings_category_advanced">ADVANCED</string>
 
-    <string name="settings_general_language">Language</string>
-
     <string name="settings_general_theme">Theme</string>
 
     <string name="settings_general_vibration">Vibration</string>
@@ -127,7 +125,6 @@
 
     <string name="about_help_donate">Donate</string>
     <string name="about_dialog_donation_title">Support Us</string>
-    <string name="about_help_translate">Translate</string>
     <string name="about_help_rate">Rate this app</string>
 
     <string name="about_social_discord" translatable="false">Discord</string>
