@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name_display">Kalkulaator</string>
+    <string name="app_name_display">calc</string>
     <string name="squareDesc">ruut</string>
     <string name="piDesc">pii</string>
     <string name="exponentDesc">astendaja</string>

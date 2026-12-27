@@ -13,7 +13,7 @@
     <string name="value_copied">కాపీ చేయబడింది</string>
     <string name="infinity">అనంతం</string>
     <string name="require_real_number">వాస్తవ సంఖ్య అవసరం</string>
-    <string name="app_name_display">కాలిక్యులేటర్</string>
+    <string name="app_name_display">calc</string>
     <string name="about_help_rate">ఈ యాప్‌ను రేట్ చేయండి</string>
     <string name="settings_advanced_prevent_sleep_desc">యాప్ ముందుభాగంలో ఉన్నప్పుడు పరికరం నిద్రపోకుండా నిరోధించండి</string>
     <string name="settings_advanced_long_click_copy_desc">ఎక్కువసేపు నొక్కితే, దాన్ని ఎంచుకోవడానికి బదులుగా దాని వచనాన్ని కాపీ చేస్తుంది</string>

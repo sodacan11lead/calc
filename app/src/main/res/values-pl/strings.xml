@@ -28,7 +28,7 @@
     <string name="settings_formatting_precision">Liczba cyfr po przecinku</string>
     <string name="about_other_privacy_policy">Polityka prywatności</string>
     <string name="settings_general_language">Język</string>
-    <string name="app_name_display">Kalkulator</string>
+    <string name="app_name_display">calc</string>
     <string name="settings_general_theme">Motyw</string>
     <string name="menu_about">O aplikacji</string>
     <string name="settings_general_vibration">Wibracje</string>

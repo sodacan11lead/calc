@@ -30,7 +30,7 @@
     <string name="settings_general_add_modulo_desc">Vervang de \"X²\" toets door een modulo-toets (beschikbaar bij het drukken van de \"INV\" toets)</string>
     <string name="settings_formatting_scientific_notation">Getal in wetenschappelijke notatie</string>
     <string name="settings_formatting_scientific_notation_desc">Zet alle resultaten om naar wetenschappelijke notatie</string>
-    <string name="app_name_display">Rekenmachine</string>
+    <string name="app_name_display">calc</string>
     <string name="menu_clear_history">Geschiedenis wissen</string>
     <string name="settings_category_general">ALGEMEEN</string>
     <string name="settings_category_formatting">OPMAAK</string>

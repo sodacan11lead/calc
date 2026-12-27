@@ -14,7 +14,7 @@
     <string name="theme_dark">ጸልማት</string>
     <string name="settings_general_language">ቋንቋ</string>
     <string name="settings_general_vibration">ምንግብጋብ</string>
-    <string name="app_name_display">ቀመር</string>
+    <string name="app_name_display">calc</string>
     <string name="theme_system">ስርዓት</string>
     <string name="settings_general_scientific_mode_desc">ስነ-ፍልጠትሳዊ ቅዲ ብነባሪ ግባር</string>
     <string name="about_easter_egg">OpenCalc ❤️ ስለ ዝተጠቐምኩም የቐንየልና</string>

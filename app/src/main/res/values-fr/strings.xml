@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name_display">Calculatrice</string>
+    <string name="app_name_display">calc</string>
     <string name="settings_general_theme">Thème</string>
     <string name="menu_about">À propos</string>
     <string name="infinity">Infini</string>

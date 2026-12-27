@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name_display">計算機</string>
+    <string name="app_name_display">calc</string>
     <!-- App Menu -->
     <string name="settings_general_theme">主題</string>
     <string name="menu_clear_history">清除計算記錄</string>

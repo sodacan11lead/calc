@@ -16,7 +16,7 @@
     <string name="settings_general_language">Lingua</string>
     <string name="settings_general_vibration">Vibration</string>
     <string name="settings_formatting_scientific_notation_desc">Converter tote le resultatos in notation scientific</string>
-    <string name="app_name_display">Calculator</string>
+    <string name="app_name_display">calc</string>
     <string name="settings_advanced_long_click_copy_desc">Pulsation longe copia le texto del elemento in vice de seliger lo</string>
     <string name="syntax_error">Error de syntaxe</string>
     <string name="theme_system">Systema</string>

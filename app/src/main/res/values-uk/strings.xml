@@ -5,7 +5,7 @@
     <string name="menu_about">Про застосунок</string>
     <string name="theme_system">Система</string>
     <string name="theme_amoled">Amoled</string>
-    <string name="app_name_display">Калькулятор</string>
+    <string name="app_name_display">calc</string>
     <string name="infinity">Нескінченність</string>
     <string name="theme_dark">Темна</string>
     <string name="value_copied">Скопійовано</string>

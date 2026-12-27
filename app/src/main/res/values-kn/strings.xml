@@ -19,7 +19,7 @@
     <string name="settings_general_language">ಭಾಷೆ</string>
     <string name="settings_general_vibration">ಕಂಪನ</string>
     <string name="settings_formatting_scientific_notation_desc">ಎಲ್ಲಾ ಫಲಿತಾಂಶಗಳನ್ನು ವೈಜ್ಞಾನಿಕ ಸಂಕೇತಕ್ಕೆ ಪರಿವರ್ತಿಸಿ</string>
-    <string name="app_name_display">ಕ್ಯಾಲ್ಕುಲೇಟರ್</string>
+    <string name="app_name_display">calc</string>
     <string name="settings_advanced_long_click_copy_desc">ದೀರ್ಘವಾಗಿ ಒತ್ತಿದರೆ ಐಟಂ ಅನ್ನು ಆಯ್ಕೆ ಮಾಡುವ ಬದಲು ಅದರ ಪಠ್ಯವನ್ನು ನಕಲು ಮಾಡುತ್ತದೆ</string>
     <string name="syntax_error">ಸಿಂಟ್ಯಾಕ್ಸ್ ದೋಷ</string>
     <string name="theme_system">ಸಿಸ್ಟಮ್</string>

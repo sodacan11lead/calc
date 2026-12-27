@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name_display">Калкулатор</string>
+    <string name="app_name_display">calc</string>
     <string name="theme_amoled">Црна</string>
     <string name="menu_about">За апликацијата</string>
     <string name="settings_general_theme">Тема</string>

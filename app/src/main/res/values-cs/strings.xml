@@ -2,7 +2,7 @@
 <resources>
     <string name="settings_general_vibration">Vibrace</string>
     <string name="settings_general_theme">Motiv</string>
-    <string name="app_name_display">Kalkulačka</string>
+    <string name="app_name_display">calc</string>
     <string name="menu_clear_history">Smazat historii</string>
     <string name="menu_about">O aplikaci</string>
     <string name="theme_amoled">Amoled</string>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="piDesc">pi</string>
-    <string name="app_name_display">Kalkulilo</string>
+    <string name="app_name_display">calc</string>
     <string name="sineDesc">sinuso</string>
     <string name="cosineDesc">kosinuso</string>
     <string name="parenthesesDesc">krampoj</string>

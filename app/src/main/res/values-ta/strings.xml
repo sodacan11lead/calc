@@ -2,7 +2,7 @@
 <resources>
     <string name="menu_settings">அமைப்புகள்</string>
     <string name="menu_about">இந்த செயலியைப் பற்றிய தகவல்கள்</string>
-    <string name="app_name_display">கணிப்பான்</string>
+    <string name="app_name_display">calc</string>
     <string name="settings_category_general">பொது</string>
     <string name="menu_clear_history">வரலாற்றை அழி</string>
     <string name="settings_category_formatting">வடிவமைத்தல்</string>

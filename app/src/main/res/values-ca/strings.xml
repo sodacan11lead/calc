@@ -18,7 +18,7 @@
     <string name="value_copied">S\'ha copiat</string>
     <string name="infinity">Infinit</string>
     <string name="require_real_number">Cal un nombre real</string>
-    <string name="app_name_display">Calculadora</string>
+    <string name="app_name_display">calc</string>
     <string name="menu_clear_history">Neteja l\'historial</string>
     <string name="menu_about">Quant a</string>
     <string name="menu_settings">Configuració</string>

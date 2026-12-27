@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name_display">Калькулятор</string>
+    <string name="app_name_display">calc</string>
     <string name="infinity">Бесконечность</string>
     <!-- Меню приложения -->
     <string name="settings_general_theme">Тема</string>

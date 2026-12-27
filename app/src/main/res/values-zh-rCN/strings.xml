@@ -8,7 +8,7 @@
     <string name="about_category_help">帮助我们</string>
     <string name="about_help_donate">赞助</string>
     <string name="about_category_social">联系我们</string>
-    <string name="app_name_display">计算器</string>
+    <string name="app_name_display">calc</string>
     <string name="settings_general_theme">主题</string>
     <string name="menu_clear_history">清除历史记录</string>
     <string name="menu_about">关于</string>

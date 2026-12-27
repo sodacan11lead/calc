@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name_display">Kalkulator</string>
+    <string name="app_name_display">calc</string>
     <string name="infinity">Tak terhingga</string>
     <!-- App Menu -->
     <string name="settings_general_theme">Tema</string>

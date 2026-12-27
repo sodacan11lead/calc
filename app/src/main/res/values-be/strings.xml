@@ -27,7 +27,7 @@
     <string name="settings_formatting_precision">Колькасць знакаў пасля коскі</string>
     <string name="about_other_privacy_policy">Палітыка прыватнасці</string>
     <string name="settings_general_language">Мова</string>
-    <string name="app_name_display">Калькулятар</string>
+    <string name="app_name_display">calc</string>
     <string name="settings_general_theme">Тэма</string>
     <string name="menu_clear_history">Ачысціць гісторыю</string>
     <string name="settings_general_scientific_mode_desc">Выкарыстоўваць інжынерны рэжым па змаўчанні</string>

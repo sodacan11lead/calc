@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name_display">Calculadora</string>
+    <string name="app_name_display">calc</string>
     <string name="squareDesc">quadrado</string>
     <string name="piDesc">Número π</string>
     <string name="exponentDesc">expoente</string>

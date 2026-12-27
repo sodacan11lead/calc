@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name_display">電卓</string>
+    <string name="app_name_display">calc</string>
     <string name="settings_general_theme">テーマ</string>
     <string name="menu_about">アプリについて</string>
     <string name="infinity">無限大</string>

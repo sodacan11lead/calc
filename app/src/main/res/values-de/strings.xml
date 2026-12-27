@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name_display">Rechner</string>
+    <string name="app_name_display">calc</string>
     <!-- App Menu -->
     <string name="settings_general_theme">Design</string>
     <string name="menu_about">Über OpenCalc</string>

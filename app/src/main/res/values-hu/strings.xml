@@ -18,7 +18,7 @@
     <string name="settings_general_language">Nyelv</string>
     <string name="settings_general_vibration">Rezgés</string>
     <string name="settings_formatting_scientific_notation_desc">Minden eredmény átalakítása tudományos írásmódba</string>
-    <string name="app_name_display">Számológép</string>
+    <string name="app_name_display">calc</string>
     <string name="settings_advanced_long_click_copy_desc">Hosszú gombnyomás esetén a kijelölés helyett az elem szövegét másolja</string>
     <string name="about_category_info">ALKALMAZÁSINFÓ</string>
     <string name="syntax_error">Szintaxishiba</string>

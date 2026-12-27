@@ -38,7 +38,7 @@
     <string name="require_real_number">실수 필요</string>
     <string name="menu_donate">개발 지원</string>
     <string name="about_dialog_donation_close">닫기</string>
-    <string name="app_name_display">계산기</string>
+    <string name="app_name_display">calc</string>
     <string name="squareDesc">제곱</string>
     <string name="settings_category_advanced">고급</string>
     <string name="clearDesc">지우기</string>

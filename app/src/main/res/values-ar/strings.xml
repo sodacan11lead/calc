@@ -2,7 +2,7 @@
 <resources>
     <string name="menu_about">عن التطبيق</string>
     <string name="settings_general_theme">السمة</string>
-    <string name="app_name_display">الحاسبة</string>
+    <string name="app_name_display">calc</string>
     <string name="infinity">Infinity</string>
     <string name="menu_clear_history">مسح السجل</string>
     <string name="about_other_version">الاصدار</string>
