@@ -21,6 +21,7 @@ import android.widget.Toast
 import androidx.activity.addCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.PopupMenu
+import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.ItemTouchHelper
@@ -44,8 +45,7 @@ import com.darkempire78.opencalculator.databinding.ActivityMainBinding
 import com.darkempire78.opencalculator.dialogs.DonationDialog
 import com.darkempire78.opencalculator.history.History
 import com.darkempire78.opencalculator.history.HistoryAdapter
-import com.sothree.slidinguppanel.PanelSlideListener
-import com.sothree.slidinguppanel.PanelState
+import com.google.android.material.bottomsheet.BottomSheetBehavior
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -101,6 +101,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var historyAdapter: HistoryAdapter
     private lateinit var historyLayoutMgr: LinearLayoutManager
+    private lateinit var historyBottomSheetBehavior: BottomSheetBehavior<ConstraintLayout>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -176,43 +177,39 @@ class MainActivity : AppCompatActivity() {
         setSwipeTouchHelperForRecyclerView()
 
 
+        // Set up the history bottom sheet
+        historyBottomSheetBehavior = BottomSheetBehavior.from(binding.constraintLayout3)
+        historyBottomSheetBehavior.isHideable = false
+        historyBottomSheetBehavior.isDraggable = true
+        historyBottomSheetBehavior.isFitToContents = true
+        historyBottomSheetBehavior.addBottomSheetCallback(object : BottomSheetBehavior.BottomSheetCallback() {
+            override fun onStateChanged(bottomSheet: View, newState: Int) {
+                if (newState == BottomSheetBehavior.STATE_HALF_EXPANDED) {
+                    historyBottomSheetBehavior.state = BottomSheetBehavior.STATE_EXPANDED
+                }
+            }
+
+            override fun onSlide(bottomSheet: View, slideOffset: Float) {}
+        })
+
         // Disable history if setting enabled
         val historySize = MyPreferences(this).historySize?.toIntOrNull() ?: 50
         if (historySize == 0) {
             binding.historyRecylcleView.visibility = View.GONE
             binding.slidingLayoutButton.visibility = View.GONE
-            binding.slidingLayout.isEnabled = false
+            setHistoryPanelEnabled(false)
         } else {
             binding.historyRecylcleView.visibility = View.VISIBLE
             binding.slidingLayoutButton.visibility = View.VISIBLE
-            binding.slidingLayout.isEnabled = true
+            setHistoryPanelEnabled(true)
         }
-
-        // Set the sliding layout
-        binding.slidingLayout.addPanelSlideListener(object : PanelSlideListener {
-            override fun onPanelSlide(panel: View, slideOffset: Float) {
-                if (slideOffset == 0f) { // If the panel got collapsed
-                    binding.slidingLayout.scrollableView = binding.historyRecylcleView
-                }
-            }
-
-            override fun onPanelStateChanged(
-                panel: View,
-                previousState: PanelState,
-                newState: PanelState
-            ) {
-                if (newState == PanelState.ANCHORED) { // To prevent the panel from getting stuck in the middle
-                    binding.slidingLayout.setPanelState(PanelState.EXPANDED)
-                }
-            }
-        })
 
         // Set the history sliding layout button (click to open or close the history panel)
         binding.historySlidingLayoutButton.setOnClickListener {
-            if (binding.slidingLayout.getPanelState() == PanelState.EXPANDED) {
-                binding.slidingLayout.setPanelState(PanelState.COLLAPSED)
+            if (isHistoryPanelExpanded()) {
+                collapseHistoryPanel()
             } else {
-                binding.slidingLayout.setPanelState(PanelState.EXPANDED)
+                expandHistoryPanel()
             }
         }
 
@@ -324,13 +321,33 @@ class MainActivity : AppCompatActivity() {
         // Close the history panel if the user use the back button else close the app
         // https://developer.android.com/guide/navigation/navigation-custom-back#kotlin
         this.onBackPressedDispatcher.addCallback(this) {
-            if (binding.slidingLayout.getPanelState() == PanelState.EXPANDED) {
-                binding.slidingLayout.setPanelState(PanelState.COLLAPSED)
+            if (isHistoryPanelExpanded()) {
+                collapseHistoryPanel()
             } else {
                 finish()
             }
         }
 
+    }
+
+    private fun isHistoryPanelExpanded(): Boolean =
+        historyBottomSheetBehavior.state == BottomSheetBehavior.STATE_EXPANDED
+
+    private fun expandHistoryPanel() {
+        historyBottomSheetBehavior.state = BottomSheetBehavior.STATE_EXPANDED
+    }
+
+    private fun collapseHistoryPanel() {
+        historyBottomSheetBehavior.state = BottomSheetBehavior.STATE_COLLAPSED
+    }
+
+    private fun setHistoryPanelEnabled(enabled: Boolean) {
+        historyBottomSheetBehavior.isDraggable = enabled
+        binding.historySlidingLayoutButton.isEnabled = enabled
+        binding.historySlidingLayoutButton.isClickable = enabled
+        if (!enabled) {
+            historyBottomSheetBehavior.state = BottomSheetBehavior.STATE_COLLAPSED
+        }
     }
 
     // Displays a popup menu with options to insert double zeros ("00") or triple zeros ("000") into the specified EditText when the zero button is long-pressed.
@@ -1317,14 +1334,14 @@ class MainActivity : AppCompatActivity() {
 
         // Disable history if setting enabled
         if (historySize == 0) {
-            binding.slidingLayout.setPanelState(PanelState.COLLAPSED)
+            collapseHistoryPanel()
             binding.historyRecylcleView.visibility = View.GONE
             binding.slidingLayoutButton.visibility = View.GONE
-            binding.slidingLayout.isEnabled = false
+            setHistoryPanelEnabled(false)
         } else {
             binding.historyRecylcleView.visibility = View.VISIBLE
             binding.slidingLayoutButton.visibility = View.VISIBLE
-            binding.slidingLayout.isEnabled = true
+            setHistoryPanelEnabled(true)
         }
 
         // Disable the keyboard on display EditText
