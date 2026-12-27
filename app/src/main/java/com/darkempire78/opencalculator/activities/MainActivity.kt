@@ -386,7 +386,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
-                val position = viewHolder.bindingAdapterPosition
+                val position = viewHolder.adapterPosition
                 if (position == RecyclerView.NO_POSITION || position !in 0 until historyAdapter.itemCount) return
                 historyAdapter.removeHistoryElement(position)
                 deleteElementFromHistory(position)
