@@ -63,6 +63,7 @@ dependencies {
     implementation(libs.androidx.preference)
     implementation(libs.androidx.constraintlayout)
     implementation(libs.material)
+    implementation(libs.androidslidinguppanel)
     implementation(libs.gson)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

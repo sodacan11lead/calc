@@ -12,10 +12,7 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.view.HapticFeedbackConstants
 import android.view.MenuItem
-import android.view.MotionEvent
 import android.view.View
-import android.view.ViewConfiguration
-import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.widget.Button
@@ -47,6 +44,8 @@ import com.darkempire78.opencalculator.databinding.ActivityMainBinding
 import com.darkempire78.opencalculator.dialogs.DonationDialog
 import com.darkempire78.opencalculator.history.History
 import com.darkempire78.opencalculator.history.HistoryAdapter
+import com.sothree.slidinguppanel.PanelSlideListener
+import com.sothree.slidinguppanel.PanelState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -55,7 +54,6 @@ import java.math.RoundingMode
 import java.text.DecimalFormatSymbols
 import java.util.Locale
 import java.util.UUID
-import kotlin.math.abs
 
 
 var appLanguage: Locale = Locale.getDefault()
@@ -103,14 +101,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var historyAdapter: HistoryAdapter
     private lateinit var historyLayoutMgr: LinearLayoutManager
-
-    private var historyPanelExpanded = false
-    private var historyPanelTouchEnabled = true
-    private var draggingHistoryPanel = false
-    private var historyPanelMoved = false
-    private var historyPanelTouchStartY = 0f
-    private var historyPanelStartTranslation = 0f
-    private var historyPanelTouchSlop = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -186,34 +176,44 @@ class MainActivity : AppCompatActivity() {
         setSwipeTouchHelperForRecyclerView()
 
 
-        // Set up the top-anchored history panel
-        historyPanelTouchSlop = ViewConfiguration.get(this).scaledTouchSlop
-        binding.constraintLayout3.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
-            override fun onPreDraw(): Boolean {
-                if (binding.constraintLayout3.height > 0) {
-                    binding.constraintLayout3.viewTreeObserver.removeOnPreDrawListener(this)
-                    updateHistoryPanelPosition(animate = false)
-                }
-                return true
-            }
-        })
-        binding.historySlidingLayoutButton.setOnTouchListener { _, event ->
-            if (!historyPanelTouchEnabled) {
-                return@setOnTouchListener false
-            }
-            handleHistoryPanelTouch(event)
-        }
-
         // Disable history if setting enabled
         val historySize = MyPreferences(this).historySize?.toIntOrNull() ?: 50
         if (historySize == 0) {
             binding.historyRecylcleView.visibility = View.GONE
             binding.slidingLayoutButton.visibility = View.GONE
-            setHistoryPanelEnabled(false)
+            binding.slidingLayout.isEnabled = false
         } else {
             binding.historyRecylcleView.visibility = View.VISIBLE
             binding.slidingLayoutButton.visibility = View.VISIBLE
-            setHistoryPanelEnabled(true)
+            binding.slidingLayout.isEnabled = true
+        }
+
+        // Set the sliding layout
+        binding.slidingLayout.addPanelSlideListener(object : PanelSlideListener {
+            override fun onPanelSlide(panel: View, slideOffset: Float) {
+                if (slideOffset == 0f) { // If the panel got collapsed
+                    binding.slidingLayout.scrollableView = binding.historyRecylcleView
+                }
+            }
+
+            override fun onPanelStateChanged(
+                panel: View,
+                previousState: PanelState,
+                newState: PanelState
+            ) {
+                if (newState == PanelState.ANCHORED) { // To prevent the panel from getting stuck in the middle
+                    binding.slidingLayout.setPanelState(PanelState.EXPANDED)
+                }
+            }
+        })
+
+        // Set the history sliding layout button (click to open or close the history panel)
+        binding.historySlidingLayoutButton.setOnClickListener {
+            if (binding.slidingLayout.getPanelState() == PanelState.EXPANDED) {
+                binding.slidingLayout.setPanelState(PanelState.COLLAPSED)
+            } else {
+                binding.slidingLayout.setPanelState(PanelState.EXPANDED)
+            }
         }
 
 
@@ -324,91 +324,13 @@ class MainActivity : AppCompatActivity() {
         // Close the history panel if the user use the back button else close the app
         // https://developer.android.com/guide/navigation/navigation-custom-back#kotlin
         this.onBackPressedDispatcher.addCallback(this) {
-            if (isHistoryPanelExpanded()) {
-                collapseHistoryPanel()
+            if (binding.slidingLayout.getPanelState() == PanelState.EXPANDED) {
+                binding.slidingLayout.setPanelState(PanelState.COLLAPSED)
             } else {
                 finish()
             }
         }
 
-    }
-
-    private fun isHistoryPanelExpanded(): Boolean = historyPanelExpanded
-
-    private fun historyPanelCollapsedTranslation(): Float {
-        val panel = binding.constraintLayout3
-        val collapsedHeight = resources.getDimensionPixelSize(R.dimen.history_panel_collapsed_height)
-        return -(panel.height - collapsedHeight).coerceAtLeast(0).toFloat()
-    }
-
-    private fun updateHistoryPanelPosition(animate: Boolean) {
-        val panel = binding.constraintLayout3
-        if (panel.height == 0) return
-        val target = if (historyPanelExpanded) 0f else historyPanelCollapsedTranslation()
-        if (animate) {
-            panel.animate().translationY(target).setDuration(250L).start()
-        } else {
-            panel.animate().cancel()
-            panel.translationY = target
-        }
-    }
-
-    private fun expandHistoryPanel() {
-        historyPanelExpanded = true
-        updateHistoryPanelPosition(animate = true)
-    }
-
-    private fun collapseHistoryPanel() {
-        historyPanelExpanded = false
-        updateHistoryPanelPosition(animate = true)
-    }
-
-    private fun setHistoryPanelEnabled(enabled: Boolean) {
-        historyPanelTouchEnabled = enabled
-        binding.historySlidingLayoutButton.isEnabled = enabled
-        binding.historySlidingLayoutButton.isClickable = enabled
-        if (!enabled) {
-            historyPanelExpanded = false
-            updateHistoryPanelPosition(animate = false)
-        }
-    }
-
-    private fun handleHistoryPanelTouch(event: MotionEvent): Boolean {
-        val panel = binding.constraintLayout3
-        when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                draggingHistoryPanel = true
-                historyPanelMoved = false
-                historyPanelTouchStartY = event.rawY
-                historyPanelStartTranslation = panel.translationY
-                panel.animate().cancel()
-                return true
-            }
-            MotionEvent.ACTION_MOVE -> {
-                if (!draggingHistoryPanel) return false
-                val dy = event.rawY - historyPanelTouchStartY
-                if (abs(dy) > historyPanelTouchSlop) {
-                    historyPanelMoved = true
-                }
-                val collapsedTranslation = historyPanelCollapsedTranslation()
-                panel.translationY = (historyPanelStartTranslation + dy)
-                    .coerceIn(collapsedTranslation, 0f)
-                return true
-            }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                if (!draggingHistoryPanel) return false
-                draggingHistoryPanel = false
-                if (event.actionMasked == MotionEvent.ACTION_UP && !historyPanelMoved) {
-                    if (historyPanelExpanded) collapseHistoryPanel() else expandHistoryPanel()
-                } else {
-                    val collapsedTranslation = historyPanelCollapsedTranslation()
-                    historyPanelExpanded = panel.translationY > collapsedTranslation / 2f
-                    updateHistoryPanelPosition(animate = true)
-                }
-                return true
-            }
-        }
-        return false
     }
 
     // Displays a popup menu with options to insert double zeros ("00") or triple zeros ("000") into the specified EditText when the zero button is long-pressed.
@@ -447,7 +369,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
-                val position = viewHolder.adapterPosition
+                val position = viewHolder.bindingAdapterPosition
                 if (position == RecyclerView.NO_POSITION || position !in 0 until historyAdapter.itemCount) return
                 historyAdapter.removeHistoryElement(position)
                 deleteElementFromHistory(position)
@@ -1395,14 +1317,14 @@ class MainActivity : AppCompatActivity() {
 
         // Disable history if setting enabled
         if (historySize == 0) {
-            collapseHistoryPanel()
+            binding.slidingLayout.setPanelState(PanelState.COLLAPSED)
             binding.historyRecylcleView.visibility = View.GONE
             binding.slidingLayoutButton.visibility = View.GONE
-            setHistoryPanelEnabled(false)
+            binding.slidingLayout.isEnabled = false
         } else {
             binding.historyRecylcleView.visibility = View.VISIBLE
             binding.slidingLayoutButton.visibility = View.VISIBLE
-            setHistoryPanelEnabled(true)
+            binding.slidingLayout.isEnabled = true
         }
 
         // Disable the keyboard on display EditText

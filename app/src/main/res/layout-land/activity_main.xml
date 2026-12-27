@@ -8,12 +8,16 @@
     tools:context=".activities.MainActivity"
     android:animateLayoutChanges="true">
 
-    <androidx.constraintlayout.widget.ConstraintLayout
+    <com.sothree.slidinguppanel.SlidingUpPanelLayout
         android:id="@+id/sliding_layout"
         android:layout_width="match_parent"
         android:layout_height="0dp"
+        android:gravity="top"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/resultDisplayHorizontalScrollView">
+        app:layout_constraintTop_toBottomOf="@+id/resultDisplayHorizontalScrollView"
+        app:umanoPanelHeight="31dp"
+        app:umanoShadowHeight="0dp"
+        tools:ignore="MissingConstraints">
 
         <androidx.constraintlayout.widget.ConstraintLayout
             android:id="@+id/constraintLayout2"
@@ -452,7 +456,7 @@
 
         </androidx.constraintlayout.widget.ConstraintLayout>
 
-    </androidx.constraintlayout.widget.ConstraintLayout>
+    </com.sothree.slidinguppanel.SlidingUpPanelLayout>
 
     <View
         android:id="@+id/top_background"
